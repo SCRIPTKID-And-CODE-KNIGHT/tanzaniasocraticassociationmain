@@ -9,26 +9,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 type Kind = "student" | "school";
 
-const TEMPLATES: Record<Kind, { title: string; subtitle: string; intro: string; body: (s: string) => string }> = {
+const TEMPLATES: Record<Kind, { title: string; subtitle: string; intro: string; body: (s: string, examDate: string) => string }> = {
   student: {
     title: "CERTIFICATE",
     subtitle: "OF APPRECIATION",
     intro: "This certificate is proudly presented to",
-    body: (s) =>
-      `in recognition of outstanding academic performance in the TASSA Advanced Level Geography ${s} Examination. Your dedication and hard work are highly commended.`,
+    body: (s, examDate) =>
+      `in recognition of outstanding academic performance in the TASSA Advanced Level Geography ${s} Examination conducted on ${examDate}. Your dedication and hard work are highly commended.`,
   },
   school: {
     title: "CERTIFICATE",
     subtitle: "OF APPRECIATION & MERIT",
     intro: "This certificate is proudly awarded to",
-    body: (s) =>
-      `in recognition of excellent institutional performance and commitment to academic excellence in the TASSA Advanced Level Geography ${s} Examination.`,
+    body: (s, examDate) =>
+      `in recognition of excellent institutional performance and commitment to academic excellence in the TASSA Advanced Level Geography ${s} Examination conducted on ${examDate}.`,
   },
 };
 
 const SERIES = Array.from({ length: 8 }, (_, i) => `Series ${i + 1}`);
 
-function buildPdf(kind: Kind, name: string, series: string, date: string, logo: string | null) {
+function buildPdf(kind: Kind, name: string, series: string, date: string, examDate: string, logo: string | null) {
   const t = TEMPLATES[kind];
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const W = 297, H = 210;
@@ -47,8 +47,6 @@ function buildPdf(kind: Kind, name: string, series: string, date: string, logo: 
   doc.setTextColor(...green);
   doc.setFont("times", "bold"); doc.setFontSize(15);
   doc.text("TANZANIA ADVANCED SOCRATIC SCHOOLS ASSOCIATION", W / 2, 30, { align: "center" });
-  doc.setFont("times", "normal"); doc.setFontSize(10);
-  doc.text("(TASSA)  ·  Geita, United Republic of Tanzania", W / 2, 37, { align: "center" });
 
   doc.setFont("times", "bold"); doc.setFontSize(40);
   doc.text(t.title, W / 2, 66, { align: "center" });
@@ -63,7 +61,7 @@ function buildPdf(kind: Kind, name: string, series: string, date: string, logo: 
   doc.setDrawColor(...gold); doc.setLineWidth(0.5); doc.line(W / 2 - 80, 116, W / 2 + 80, 116);
 
   doc.setTextColor(50, 50, 50); doc.setFont("times", "normal"); doc.setFontSize(13);
-  doc.text(doc.splitTextToSize(t.body(series), 200), W / 2, 128, { align: "center" });
+  doc.text(doc.splitTextToSize(t.body(series, examDate.trim() || "[examination date]"), 200), W / 2, 128, { align: "center" });
 
   const d = new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.4);
@@ -83,17 +81,18 @@ export default function CertificateGeneratorPage() {
   const [name, setName] = useState("");
   const [series, setSeries] = useState("Series 6");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [examDate, setExamDate] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [preview, setPreview] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const id = setTimeout(() => {
-      const url = buildPdf(kind, name, series, date, logo).output("bloburl").toString();
+      const url = buildPdf(kind, name, series, date, examDate, logo).output("bloburl").toString();
       setPreview((old) => { if (old) URL.revokeObjectURL(old); return url; });
     }, 300);
     return () => clearTimeout(id);
-  }, [kind, name, series, date, logo]);
+  }, [kind, name, series, date, examDate, logo]);
 
   const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -104,7 +103,7 @@ export default function CertificateGeneratorPage() {
   };
 
   const download = () =>
-    buildPdf(kind, name, series, date, logo).save(`Certificate-${(name || "recipient").replace(/\s+/g, "_")}.pdf`);
+    buildPdf(kind, name, series, date, examDate, logo).save(`Certificate-${(name || "recipient").replace(/\s+/g, "_")}.pdf`);
 
   return (
     <div className="min-h-screen bg-background">
@@ -137,6 +136,11 @@ export default function CertificateGeneratorPage() {
               </Select>
             </div>
             <div className="space-y-2">
+              <Label htmlFor="exam-date">Examination conducted date</Label>
+              <Input id="exam-date" value={examDate} onChange={(e) => setExamDate(e.target.value)}
+                placeholder="e.g. 12–14 October 2026" required />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="date">Date of issue</Label>
               <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
@@ -154,7 +158,7 @@ export default function CertificateGeneratorPage() {
                 </Button>
               )}
             </div>
-            <Button className="w-full" size="lg" onClick={download} disabled={!name.trim()}>
+            <Button className="w-full" size="lg" onClick={download} disabled={!name.trim() || !examDate.trim() || !date}>
               <Download className="mr-2 h-4 w-4" /> Download PDF
             </Button>
           </div>
