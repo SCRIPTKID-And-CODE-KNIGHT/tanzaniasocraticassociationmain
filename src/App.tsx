@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Routes, Route } from "react-router-dom";
 import { TopNav } from "@/components/TopNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { ScrollProgress } from "@/components/ScrollProgress";
 import { SecurityTelemetry } from "@/components/SecurityTelemetry";
 import CertificateGeneratorPage from './pages/admin/CertificateGeneratorPage';
 import HomePage from "./pages/HomePage";
@@ -53,7 +52,6 @@ const App = () => {
         <Toaster />
         <Sonner />
           <div className="flex flex-col min-h-[100dvh] bg-background">
-            <ScrollProgress />
             <SecurityTelemetry />
             <TopNav />
             <main className="flex flex-1 flex-col">

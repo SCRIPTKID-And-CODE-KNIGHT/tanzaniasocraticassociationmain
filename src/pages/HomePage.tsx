@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { BookOpen, FileText, ArrowRight, CalendarDays, School, CheckSquare } from 'lucide-react';
-import TassaAI from '@/components/TassaAI';
+import { BookOpen, FileText, CalendarDays, School, CheckSquare } from 'lucide-react';
 import { Reveal } from '@/components/Reveal';
 import AchievementsSection from '@/components/AchievementsSection';
 import ExamCountdown from '@/components/ExamCountdown';
@@ -31,7 +30,6 @@ const HomePage = () => {
   const regions = Object.entries(schools.reduce<Record<string, typeof schools>>((acc, s) => { const raw = s.region?.trim().toLowerCase(); const r = raw ? raw.replace(/\b\w/g, c => c.toUpperCase()) : 'Other regions'; (acc[r] ||= []).push(s); return acc; }, {})).sort((a, b) => b[1].length - a[1].length);
 
   return <div className="bg-background">
-    <TassaAI />
     <section className="relative isolate overflow-hidden text-hero-foreground">
       <img src={classroomImage} alt="Students studying together in a Tanzanian classroom" className="absolute inset-0 -z-20 h-full w-full object-cover object-center" fetchPriority="high" />
       <div className="hero-photo-shade absolute inset-0 -z-10" />
@@ -47,7 +45,7 @@ const HomePage = () => {
     </section>
     <nav aria-label="School quick links" className="border-b border-border bg-card">
       <div className="page-shell grid grid-cols-2 lg:grid-cols-4">
-        {schoolActions.map(a => <Link key={a.to} to={a.to} className="group flex items-center gap-3 py-6 pr-3 sm:pr-6 border-b lg:border-b-0 border-border hover:text-primary transition-colors"><a.icon className="h-6 w-6 shrink-0 text-primary" /><span className="font-semibold text-sm sm:text-base">{a.title}</span><ArrowRight className="h-4 w-4 ml-auto shrink-0 text-muted-foreground group-hover:text-primary" /></Link>)}
+        {schoolActions.map(a => <Link key={a.to} to={a.to} className="group flex items-center gap-3 py-6 pr-3 sm:pr-6 border-b lg:border-b-0 border-border hover:text-primary transition-colors"><a.icon className="h-6 w-6 shrink-0 text-primary" /><span className="font-semibold text-sm sm:text-base">{a.title}</span></Link>)}
       </div>
     </nav>
     <div className="page-shell"><ExamCountdown /></div>

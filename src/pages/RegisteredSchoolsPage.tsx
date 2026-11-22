@@ -210,7 +210,7 @@ const RegisteredSchoolsPage = () => {
                               return (
                                 <div className="space-y-2">
                                   <Badge className="bg-success text-success-foreground">
-                                    ✓ CONFIRMED
+                                    Confirmed
                                   </Badge>
                                   <div className="text-xs text-muted-foreground">
                                     <p>Series {confirmation.series_number}</p>

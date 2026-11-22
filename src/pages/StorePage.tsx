@@ -114,15 +114,15 @@ const StorePage = () => {
     const lines = [
       `Hello TASSA, I would like to order the following item:`,
       ``,
-      `📚 Title: ${material.title}`,
-      `🏷️ Type: ${material.material_type}`,
-      material.subject ? `📘 Subject: ${material.subject}` : '',
-      material.grade_level ? `🎓 Level: ${material.grade_level}` : '',
-      `💰 Price: ${price}`,
+      `Title: ${material.title}`,
+      `Type: ${material.material_type}`,
+      material.subject ? `Subject: ${material.subject}` : '',
+      material.grade_level ? `Level: ${material.grade_level}` : '',
+      `Price: ${price}`,
       ``,
-      `👤 Student Name: ${name}`,
-      `🏫 School: ${school}`,
-      `📞 Phone: ${phone}`,
+      `Student Name: ${name}`,
+      `School: ${school}`,
+      `Phone: ${phone}`,
       ``,
       `Please share payment and delivery instructions. Asante!`,
     ].filter(Boolean).join('\n');
@@ -158,7 +158,7 @@ const StorePage = () => {
           <h1 className="text-4xl font-bold text-primary mb-2">Educational Materials Store</h1>
           <p className="text-muted-foreground">Browse our collection of books, documents, and learning resources</p>
           <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground">
-            ✅ After payment is confirmed, you will receive your requested material on time via WhatsApp or email.
+            After payment is confirmed, you will receive your requested material on time via WhatsApp or email.
           </div>
         </div>
 
