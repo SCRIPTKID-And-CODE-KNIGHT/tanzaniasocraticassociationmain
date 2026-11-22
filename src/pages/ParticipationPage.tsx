@@ -46,14 +46,8 @@ const ParticipationPage = () => {
   const fetchData = async () => {
     try {
       const [schoolsResponse, confirmationsResponse] = await Promise.all([
-        supabase.from('schools').select('*').order('school_name'),
-        supabase
-          .from('participation_confirmations')
-          .select(`
-            *,
-            schools!inner(school_name, region, district)
-          `)
-          .eq('series_number', 2)
+        (supabase.rpc as any)('get_public_schools'),
+        (supabase.rpc as any)('get_public_participation'),
       ]);
 
       if (schoolsResponse.error) throw schoolsResponse.error;
@@ -61,14 +55,15 @@ const ParticipationPage = () => {
 
       setSchools(schoolsResponse.data || []);
       
-      const confirmed = confirmationsResponse.data?.map((conf: any) => ({
+      const byId = new Map<string, any>((schoolsResponse.data || []).map((s: any) => [s.id, s]));
+      const confirmed = (confirmationsResponse.data || []).filter((conf: any) => conf.series_number === 2 && byId.has(conf.school_id)).map((conf: any) => ({
         id: conf.school_id,
-        school_name: conf.schools.school_name,
-        region: conf.schools.region,
-        district: conf.schools.district,
+        school_name: byId.get(conf.school_id).school_name,
+        region: byId.get(conf.school_id).region,
+        district: byId.get(conf.school_id).district,
         students: conf.number_of_students || 0,
         confirmed_by: conf.confirmed_by
-      })) || [];
+      }));
       
       setConfirmedSchools(confirmed);
     } catch (error) {

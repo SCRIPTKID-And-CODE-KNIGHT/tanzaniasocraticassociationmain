@@ -22,7 +22,7 @@ const HomePage = () => {
   const [schools, setSchools] = useState<{ id: string; school_name: string; region: string }[]>([]);
   const [schoolStatus, setSchoolStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   useEffect(() => {
-    supabase.from('schools').select('id, school_name, region').order('school_name').then(({ data, error }) => {
+    (supabase.rpc as any)('get_public_schools').then(({ data, error }: any) => {
       setSchools(data ?? []);
       setSchoolStatus(error ? 'error' : 'ready');
     });

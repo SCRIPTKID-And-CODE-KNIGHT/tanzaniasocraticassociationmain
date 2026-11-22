@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Search, Filter, MapPin, School, Users, Phone, Mail, Calendar } from 'lucide-react';
+import { Search, Filter, MapPin, School, Users, Calendar } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 interface School {
@@ -44,14 +44,8 @@ const RegisteredSchoolsPage = () => {
   const fetchData = async () => {
     try {
       const [schoolsResponse, confirmationsResponse] = await Promise.all([
-        supabase
-          .from('schools')
-          .select('*')
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('participation_confirmations')
-          .select('*')
-          .order('confirmed_date', { ascending: false })
+        (supabase.rpc as any)('get_public_schools'),
+        (supabase.rpc as any)('get_public_participation'),
       ]);
 
       if (schoolsResponse.error) throw schoolsResponse.error;
@@ -74,7 +68,6 @@ const RegisteredSchoolsPage = () => {
   
   const filteredSchools = schools.filter(school => {
     const matchesSearch = school.school_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         school.contact_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          school.district.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          school.region.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesRegion = filterRegion === 'all' || school.region === filterRegion;
@@ -238,36 +231,7 @@ const RegisteredSchoolsPage = () => {
                         </div>
                       </div>
                     </CardHeader>
-                    <CardContent>
-                      <div className="grid md:grid-cols-3 gap-4">
-                        <div>
-                          <h4 className="font-semibold text-sm mb-2">Contact Person</h4>
-                          <p className="text-sm text-muted-foreground">{school.contact_name}</p>
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-sm mb-2 flex items-center space-x-1">
-                            <Phone className="h-3 w-3" />
-                            <span>Phone</span>
-                          </h4>
-                          <p className="text-sm text-muted-foreground font-mono">{school.phone_number}</p>
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-sm mb-2 flex items-center space-x-1">
-                            <Mail className="h-3 w-3" />
-                            <span>Email</span>
-                          </h4>
-                          <p className="text-sm text-muted-foreground break-all">
-                            {school.email || 'Not provided'}
-                          </p>
-                        </div>
-                      </div>
-                      {school.message && (
-                        <div className="mt-4 pt-4 border-t">
-                          <h4 className="font-semibold text-sm mb-2">Additional Information</h4>
-                          <p className="text-sm text-muted-foreground">{school.message}</p>
-                        </div>
-                      )}
-                    </CardContent>
+
                   </Card>
                 ))
               ) : (

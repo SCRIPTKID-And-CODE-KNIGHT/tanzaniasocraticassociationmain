@@ -102,10 +102,7 @@ const SchoolsResultsPage = () => {
 
   const fetchSchools = async () => {
     try {
-      const { data, error } = await supabase
-        .from('schools')
-        .select('*')
-        .order('school_name');
+      const { data, error } = await (supabase.rpc as any)('get_public_schools');
 
       if (error) throw error;
       setSchools(data || []);
@@ -142,8 +139,7 @@ const SchoolsResultsPage = () => {
       const { data, error } = await supabase
         .from('school_results')
         .select(`
-          individual_results_url,
-          schools!inner(school_name)
+          individual_results_url
         `)
         .eq('school_id', schoolId)
         .eq('series_number', currentSeries)

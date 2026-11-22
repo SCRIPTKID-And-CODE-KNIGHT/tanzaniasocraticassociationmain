@@ -47,15 +47,12 @@ const ParticipationConfirmationPage = () => {
   const fetchSchools = async (series: number) => {
     try {
       const [{ data, error }, { data: confirmed }] = await Promise.all([
-        supabase.from('schools').select('*').order('school_name'),
-        supabase
-          .from('participation_confirmations')
-          .select('school_id')
-          .eq('series_number', series),
+        (supabase.rpc as any)('get_public_schools'),
+        (supabase.rpc as any)('get_public_participation'),
       ]);
 
       if (error) throw error;
-      const done = new Set((confirmed || []).map((c: any) => c.school_id));
+      const done = new Set((confirmed || []).filter((c: any) => c.series_number === series).map((c: any) => c.school_id));
       setSchools((data || []).filter((s: any) => !done.has(s.id)));
     } catch (error) {
       console.error('Error fetching schools:', error);

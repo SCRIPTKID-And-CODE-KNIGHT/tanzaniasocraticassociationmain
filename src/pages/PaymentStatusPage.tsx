@@ -34,18 +34,12 @@ const PaymentStatusPage = () => {
   const fetchSchoolsWithPayments = async () => {
     try {
       // Fetch all schools
-      const { data: schoolsData, error: schoolsError } = await supabase
-        .from('schools')
-        .select('id, school_name, region, district')
-        .order('school_name');
+      const { data: schoolsData, error: schoolsError } = await (supabase.rpc as any)('get_public_schools');
 
       if (schoolsError) throw schoolsError;
 
       // Fetch latest payment status for each school (series 6)
-      const { data: paymentsData, error: paymentsError } = await supabase
-        .from('payment_status')
-        .select('school_id, status, series_number')
-        .eq('series_number', 6);
+      const { data: paymentsData, error: paymentsError } = await (supabase.rpc as any)('get_public_payment_status', { _series: 6 });
 
       if (paymentsError) throw paymentsError;
 
