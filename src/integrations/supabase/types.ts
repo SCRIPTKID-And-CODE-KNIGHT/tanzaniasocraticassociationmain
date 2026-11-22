@@ -379,6 +379,13 @@ export type Database = {
             foreignKeyName: "participation_confirmations_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participation_confirmations_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
             referencedRelation: "schools"
             referencedColumns: ["id"]
           },
@@ -449,6 +456,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "payment_status_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payment_status_school_id_fkey"
             columns: ["school_id"]
@@ -586,6 +600,13 @@ export type Database = {
             foreignKeyName: "result_templates_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: true
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "result_templates_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: true
             referencedRelation: "schools"
             referencedColumns: ["id"]
           },
@@ -639,6 +660,13 @@ export type Database = {
             foreignKeyName: "results_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "results_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
             referencedRelation: "schools"
             referencedColumns: ["id"]
           },
@@ -685,6 +713,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "school_results_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "school_results_school_id_fkey"
             columns: ["school_id"]
@@ -977,7 +1012,108 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_participation: {
+        Row: {
+          confirmed_by: string | null
+          confirmed_date: string | null
+          created_at: string | null
+          id: string | null
+          number_of_students: number | null
+          school_id: string | null
+          series_number: number | null
+        }
+        Insert: {
+          confirmed_by?: string | null
+          confirmed_date?: string | null
+          created_at?: string | null
+          id?: string | null
+          number_of_students?: number | null
+          school_id?: string | null
+          series_number?: number | null
+        }
+        Update: {
+          confirmed_by?: string | null
+          confirmed_date?: string | null
+          created_at?: string | null
+          id?: string | null
+          number_of_students?: number | null
+          school_id?: string | null
+          series_number?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participation_confirmations_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participation_confirmations_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      public_payment_status: {
+        Row: {
+          school_id: string | null
+          series_number: number | null
+          status: string | null
+        }
+        Insert: {
+          school_id?: string | null
+          series_number?: number | null
+          status?: string | null
+        }
+        Update: {
+          school_id?: string | null
+          series_number?: number | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_status_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "public_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_status_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      public_schools: {
+        Row: {
+          created_at: string | null
+          district: string | null
+          id: string | null
+          region: string | null
+          school_name: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          district?: string | null
+          id?: string | null
+          region?: string | null
+          school_name?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          district?: string | null
+          id?: string | null
+          region?: string | null
+          school_name?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       has_role: {
