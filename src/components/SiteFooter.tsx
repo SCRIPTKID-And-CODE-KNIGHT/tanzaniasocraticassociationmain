@@ -3,7 +3,7 @@ import { GraduationCap, Mail, Phone, MapPin, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 const columns = [
-  { title: 'Association', links: [{ label: 'About TASSA', to: '/about' }, { label: 'News & announcements', to: '/news' }, { label: 'Events calendar', to: '/events' }, { label: 'Contact', to: '/contact' }] },
+  { title: 'Association', links: [{ label: 'About TASSA', to: '/about' }, { label: 'Circulars & notices', to: '/news' }, { label: 'Events calendar', to: '/events' }, { label: 'Contact', to: '/contact' }] },
   { title: 'Schools', links: [{ label: 'Register school', to: '/registration' }, { label: 'Confirm participation', to: '/participation' }, { label: 'Registered schools', to: '/registered-schools' }, { label: 'Payment status', to: '/payment-status' }] },
   { title: 'Resources', links: [{ label: 'View results', to: '/results' }, { label: 'Submit results', to: '/submit-results' }, { label: 'Study materials', to: '/store' }, { label: 'Help & FAQs', to: '/help' }] },
 ];

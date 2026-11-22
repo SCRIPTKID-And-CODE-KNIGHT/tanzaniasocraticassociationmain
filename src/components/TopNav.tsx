@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 const groups=[
  {title:'Home',url:'/'},
- {title:'About',children:[{title:'About TASSA',url:'/about'},{title:'News & announcements',url:'/news'},{title:'Events calendar',url:'/events'},{title:'Examination almanac',url:'/almanac'}]},
+ {title:'About',children:[{title:'About TASSA',url:'/about'},{title:'Circulars & notices',url:'/news'},{title:'Events calendar',url:'/events'},{title:'Examination almanac',url:'/almanac'}]},
  {title:'Schools',children:[{title:'Register school',url:'/registration'},{title:'Confirm participation',url:'/participation'},{title:'Registered schools',url:'/registered-schools'},{title:'Payment status',url:'/payment-status'}]},
  {title:'Results',children:[{title:'View results',url:'/results'},{title:'Submit results',url:'/submit-results'}]},
  {title:'Resources',children:[{title:'School resource centre',url:'/resources'},{title:'Study materials',url:'/store'},{title:'Help & FAQs',url:'/help'}]},
