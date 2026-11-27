@@ -12,6 +12,7 @@ import { Upload, FileSpreadsheet, Loader2, CheckCircle, Plus, Trash2, Table2, Do
 import * as XLSX from "xlsx";
 import SubmissionDeadlineCountdown, { type SubmissionSetting } from "@/components/SubmissionDeadlineCountdown";
 import { downloadResultTemplate } from "@/lib/resultTemplate";
+import { parseBroadsheet, summarize, type Candidate } from "@/lib/broadsheet";
 
 
 interface ResultRow {
@@ -43,6 +44,16 @@ export default function ResultsSubmissionPage() {
 
   const [deadlineSetting, setDeadlineSetting] = useState<SubmissionSetting | null>(null);
   const { toast } = useToast();
+  const [schools, setSchools] = useState<{ id: string; school_name: string; region: string }[]>([]);
+  const [preview, setPreview] = useState<Candidate[] | null>(null);
+  const [previewErrors, setPreviewErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    (supabase.rpc as any)("get_public_schools").then(({ data }: any) => {
+      const list = (data || []).slice().sort((a: any, b: any) => a.school_name.localeCompare(b.school_name));
+      setSchools(list);
+    });
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -153,37 +164,35 @@ export default function ResultsSubmissionPage() {
     });
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const allowedTypes = [
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'text/csv'
-      ];
-      
-      if (!allowedTypes.includes(file.type)) {
-        toast({
-          title: "Invalid file type",
-          description: "Please upload an Excel, PDF, Word, or CSV file",
-          variant: "destructive",
+    if (!file) return;
+    setPreview(null);
+    setPreviewErrors([]);
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      toast({ title: "Use the Excel template", description: "Only the official Excel template (.xlsx) or CSV can be submitted.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Please upload a file smaller than 10MB", variant: "destructive" });
+      return;
+    }
+    setSelectedFile(file);
+    try {
+      const list = parseBroadsheet(await file.arrayBuffer());
+      const errs: string[] = [];
+      if (list.length === 0) errs.push("No candidates found. Make sure you used the official template and filled the Candidate Full Name column.");
+      list.forEach((c) => {
+        [["Geography 1", c.geo1], ["Geography 2", c.geo2]].forEach(([label, v]) => {
+          if (v !== null && ((v as number) < 0 || (v as number) > 100)) errs.push(`No. ${c.no} ${c.name}: ${label} mark ${v} is outside 0–100.`);
         });
-        return;
-      }
-      
-      if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: "Please upload a file smaller than 10MB",
-          variant: "destructive",
-        });
-        return;
-      }
-      
-      setSelectedFile(file);
+        if (c.sex && c.sex !== "F" && c.sex !== "M") errs.push(`No. ${c.no} ${c.name}: Sex must be F or M.`);
+      });
+      setPreview(list);
+      setPreviewErrors(errs.slice(0, 20));
+    } catch {
+      setPreview([]);
+      setPreviewErrors(["This file could not be read. Download the template again and copy your marks into it."]);
     }
   };
 
@@ -207,6 +216,11 @@ export default function ResultsSubmissionPage() {
         description: "Please select a file to upload",
         variant: "destructive",
       });
+      return;
+    }
+
+    if (mode === "upload" && (!preview || preview.length === 0 || previewErrors.length > 0)) {
+      toast({ title: "Fix the file first", description: "Correct the problems listed under the file, then upload it again.", variant: "destructive" });
       return;
     }
 
@@ -371,13 +385,14 @@ export default function ResultsSubmissionPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="schoolName">School Name *</Label>
-                  <Input
-                    id="schoolName"
-                    value={formData.schoolName}
-                    onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
-                    placeholder="Enter school name"
-                    required
-                  />
+                  <Select value={formData.schoolName} onValueChange={(value) => setFormData({ ...formData, schoolName: value })}>
+                    <SelectTrigger id="schoolName"><SelectValue placeholder="Select your registered school" /></SelectTrigger>
+                    <SelectContent>
+                      {schools.map((sc) => (
+                        <SelectItem key={sc.id} value={sc.school_name}>{sc.school_name} ({sc.region})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 
                 <div className="space-y-2">
@@ -390,7 +405,7 @@ export default function ResultsSubmissionPage() {
                       <SelectValue placeholder="Select series" />
                     </SelectTrigger>
                     <SelectContent>
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => (
                         <SelectItem key={num} value={num.toString()}>
                           Series {num}
                         </SelectItem>
@@ -440,8 +455,8 @@ export default function ResultsSubmissionPage() {
                   <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-3">
                     <p className="text-sm font-medium">Recommended for schools with slow internet</p>
                     <ol className="text-sm text-muted-foreground list-decimal pl-5 space-y-1">
-                      <li>Download the results template below.</li>
-                      <li>Fill it in offline on any computer or phone.</li>
+                      <li>Select your school and series above, then download the template.</li>
+                      <li>Fill only candidate name, sex, Geography 1 and Geography 2. Total, average and grade fill themselves.</li>
                       <li>Come back and upload the filled file — one file per school.</li>
                     </ol>
                     <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
@@ -453,7 +468,7 @@ export default function ResultsSubmissionPage() {
                     <input
                       id="file"
                       type="file"
-                      accept=".xlsx,.xls,.csv,.pdf,.doc,.docx"
+                      accept=".xlsx,.xls,.csv"
                       onChange={handleFileChange}
                       className="hidden"
                     />
@@ -467,7 +482,7 @@ export default function ResultsSubmissionPage() {
                             Click to upload or drag and drop
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Excel, PDF, Word, or CSV (max 10MB)
+                            Official Excel template only (max 10MB)
                           </p>
                         </>
                       )}
@@ -475,6 +490,40 @@ export default function ResultsSubmissionPage() {
                   </div>
               </div>
 
+
+              {preview && (
+                <div className="rounded-lg border border-border p-4 space-y-3">
+                  {(() => {
+                    const sm = summarize(preview);
+                    return (
+                      <p className="text-sm">
+                        <span className="font-semibold">File check:</span> {preview.length} candidates · {sm.sat} sat · {sm.absent} absent
+                        {sm.average !== null && <> · school average {sm.average}</>}
+                      </p>
+                    );
+                  })()}
+                  {previewErrors.length > 0 ? (
+                    <ul className="text-sm text-destructive list-disc pl-5 space-y-1">
+                      {previewErrors.map((e, i) => <li key={i}>{e}</li>)}
+                    </ul>
+                  ) : (
+                    <div className="max-h-64 overflow-auto border border-border">
+                      <table className="w-full text-xs">
+                        <thead className="bg-muted sticky top-0"><tr>{["No.", "Name", "Sex", "Geo 1", "Geo 2", "Total", "Avg", "Grade"].map((h) => <th key={h} className="px-2 py-1 text-left font-semibold">{h}</th>)}</tr></thead>
+                        <tbody>
+                          {preview.map((c, i) => (
+                            <tr key={i} className="border-t border-border">
+                              <td className="px-2 py-1">{c.no}</td><td className="px-2 py-1">{c.name}</td><td className="px-2 py-1">{c.sex}</td>
+                              <td className="px-2 py-1">{c.geo1 ?? "-"}</td><td className="px-2 py-1">{c.geo2 ?? "-"}</td>
+                              <td className="px-2 py-1">{c.total ?? "-"}</td><td className="px-2 py-1">{c.average ?? "-"}</td><td className="px-2 py-1 font-semibold">{c.grade}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="notes">Additional Notes (Optional)</Label>
