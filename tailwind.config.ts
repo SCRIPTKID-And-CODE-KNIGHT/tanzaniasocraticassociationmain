@@ -23,6 +23,7 @@ export default {
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',
 				background: 'hsl(var(--background))',
+                brass: { DEFAULT: 'hsl(var(--brass))', foreground: 'hsl(var(--brass-foreground))' },
                 hero: { foreground: 'hsl(var(--hero-foreground))' },
                 footer: { DEFAULT: 'hsl(var(--footer))', foreground: 'hsl(var(--footer-foreground))' },
 				foreground: 'hsl(var(--foreground))',

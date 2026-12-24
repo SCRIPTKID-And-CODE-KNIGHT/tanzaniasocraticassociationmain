@@ -36,10 +36,10 @@ const initials = (name: string) =>
 const MemberCard = ({ m, onView }: { m: Member; onView: (m: Member) => void }) => {
   const chair = m.is_chairperson;
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-xl ${chair ? 'ring-2 ring-warning shadow-lg bg-gradient-to-b from-warning/10 to-card' : 'hover:-translate-y-1'}`}>
+    <Card className={`overflow-hidden transition-colors ${chair ? 'border-brass bg-card' : 'hover:border-primary/40'}`}>
       <CardContent className="p-6 flex flex-col items-center text-center">
         <div className="relative mb-4">
-          <div className={`w-28 h-28 rounded-full overflow-hidden border-4 ${chair ? 'border-warning' : 'border-primary/20'} bg-muted flex items-center justify-center`}>
+          <div className={`w-28 h-28 rounded-full overflow-hidden border-4 ${chair ? 'border-brass' : 'border-primary/20'} bg-muted flex items-center justify-center`}>
             {m.profile_image_url ? (
               <img src={m.profile_image_url} alt={m.full_name} className="w-full h-full object-cover" loading="lazy" />
             ) : (
@@ -47,13 +47,13 @@ const MemberCard = ({ m, onView }: { m: Member; onView: (m: Member) => void }) =
             )}
           </div>
           {chair && (
-            <Badge className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-warning text-warning-foreground gap-1 whitespace-nowrap">
+            <Badge className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-brass text-brass-foreground gap-1 whitespace-nowrap">
               <Crown className="h-3 w-3" /> Chairperson
             </Badge>
           )}
         </div>
         <h3 className="font-bold text-foreground leading-tight">{m.full_name}</h3>
-        <p className={`text-sm mt-1 ${chair ? 'text-warning font-semibold' : 'text-primary'}`}>{m.position}</p>
+        <p className={`text-sm mt-1 ${chair ? 'text-primary font-semibold' : 'text-primary'}`}>{m.position}</p>
         {m.school && (
           <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1 justify-center">
             <SchoolIcon className="h-3 w-3" /> {m.school}
@@ -102,14 +102,14 @@ export default function LeadershipSection() {
 
   return (
     <section className="py-16 bg-background">
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="page-shell">
         {committees.map((c) => (
           <div key={c.id} className="mb-16 last:mb-0">
-            <div className="text-center mb-10">
+            <div className="mb-10">
               <p className="text-xs uppercase tracking-[0.2em] text-primary font-semibold mb-3">Our Leadership</p>
               <h2 className="text-3xl md:text-4xl font-bold text-foreground">{c.name}</h2>
               {c.description && (
-                <p className="text-muted-foreground max-w-2xl mx-auto mt-3">{c.description}</p>
+                <p className="text-muted-foreground max-w-2xl mt-3">{c.description}</p>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -136,7 +136,7 @@ export default function LeadershipSection() {
                     <User className="h-12 w-12 text-muted-foreground" />
                   )}
                 </div>
-                <Badge variant={viewing.is_chairperson ? 'default' : 'secondary'} className={viewing.is_chairperson ? 'bg-warning text-warning-foreground' : ''}>
+                <Badge variant={viewing.is_chairperson ? 'default' : 'secondary'} className={viewing.is_chairperson ? 'bg-brass text-brass-foreground' : ''}>
                   {viewing.position}
                 </Badge>
                 {viewing.school && <p className="text-sm"><SchoolIcon className="inline h-4 w-4 mr-1" />{viewing.school}</p>}
