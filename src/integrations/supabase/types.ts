@@ -29,6 +29,7 @@ export type Database = {
           series_number: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -70,6 +71,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -107,6 +109,7 @@ export type Database = {
           total_students: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           average_marks: number
           created_at?: string
@@ -156,6 +159,7 @@ export type Database = {
           school: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           biography?: string | null
           committee_id: string
@@ -213,6 +217,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -248,6 +253,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -284,6 +290,7 @@ export type Database = {
           series_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -316,6 +323,7 @@ export type Database = {
           top_ten_students_url: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           general_results_url?: string | null
@@ -352,6 +360,7 @@ export type Database = {
           series_number: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           confirmed_by: string
           confirmed_date?: string | null
@@ -392,6 +401,7 @@ export type Database = {
           is_open: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active_series_number?: number
           created_at?: string
@@ -422,6 +432,7 @@ export type Database = {
           status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number | null
           created_at?: string
@@ -469,6 +480,7 @@ export type Database = {
           subject: string | null
           submission_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           grade?: string | null
@@ -517,6 +529,7 @@ export type Database = {
           teacher_phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_name?: string | null
@@ -563,6 +576,7 @@ export type Database = {
           student_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           average_divisor?: number
           created_at?: string
@@ -606,6 +620,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           district: string
@@ -658,6 +673,7 @@ export type Database = {
           top_ten_students_url: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           general_results_url?: string | null
@@ -707,6 +723,7 @@ export type Database = {
           school_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           contact_name: string
           created_at?: string
@@ -750,6 +767,7 @@ export type Database = {
           source: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           blocked?: boolean
           city?: string | null
@@ -801,6 +819,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -847,6 +866,7 @@ export type Database = {
           status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -889,6 +909,7 @@ export type Database = {
           message: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           block_after_deadline?: boolean
           created_at?: string
@@ -925,6 +946,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           district: string
@@ -963,6 +985,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -981,7 +1004,7 @@ export type Database = {
     }
     Functions: {
       get_public_participation: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           confirmed_by: string
           confirmed_date: string
@@ -1001,7 +1024,7 @@ export type Database = {
         }[]
       }
       get_public_schools: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           district: string
@@ -1017,7 +1040,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      submissions_open: { Args: never; Returns: boolean }
+      submissions_open: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
