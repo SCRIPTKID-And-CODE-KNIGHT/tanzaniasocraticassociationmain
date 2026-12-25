@@ -261,12 +261,29 @@
   .school-track:hover { animation-play-state: paused; }
   .hero-photo-shade { background: linear-gradient(90deg, hsl(var(--hero-shade) / .97), hsl(var(--hero-shade) / .84) 42%, hsl(var(--hero-shade) / .28) 78%); }
   .task-link { @apply flex min-h-24 items-center gap-4 p-5 sm:p-6 transition-colors hover:bg-primary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring; }
+  .seasonal-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 60; }
+  .seasonal-snowflake {
+    position: absolute;
+    top: -12px;
+    border-radius: 50%;
+    background: hsl(var(--hero-foreground) / .8);
+    box-shadow: 0 0 3px hsl(var(--primary) / .28);
+    animation: snowfall var(--snow-duration) var(--snow-delay) linear infinite;
+  }
+  @keyframes snowfall {
+    from { transform: translate3d(0, -12px, 0); opacity: 0; }
+    8% { opacity: .75; }
+    90% { opacity: .6; }
+    to { transform: translate3d(var(--snow-drift), calc(100dvh + 24px), 0); opacity: 0; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
+  .seasonal-snow, .snow-toggle { display: none; }
   .animate-scroll-left, .animate-scroll-right, .animate-float-slow, .animate-marquee, .animate-gradient, .animate-fade-in { animation: none; }
 }
 
 @media print {
+  .seasonal-snow, .snow-toggle { display: none; }
   @page { size: A4 landscape; margin: 10mm; }
   body * { visibility: hidden; }
   #broadsheet, #broadsheet * { visibility: visible; }

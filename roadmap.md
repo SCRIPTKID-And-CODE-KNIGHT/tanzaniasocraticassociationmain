@@ -10,3 +10,4 @@
 - [x] Check the refreshed public pages on desktop and phone.
 
 - [x] Replace the homepage still with a subtle academic video and verify playback, pause and reduced-motion fallback.
+- [ ] Refresh the institutional header and verify seasonal snow, its off switch, and phone navigation.
