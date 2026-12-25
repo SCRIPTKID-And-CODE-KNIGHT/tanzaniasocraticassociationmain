@@ -8,3 +8,5 @@
 - [x] Apply the new midnight blue, ivory and brass palette.
 - [x] Refresh homepage imagery and alignment; simplify navigation and duplicate actions.
 - [x] Check the refreshed public pages on desktop and phone.
+
+- [x] Replace the homepage still with a subtle academic video and verify playback, pause and reduced-motion fallback.

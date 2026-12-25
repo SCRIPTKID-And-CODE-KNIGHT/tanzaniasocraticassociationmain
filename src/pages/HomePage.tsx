@@ -8,6 +8,8 @@ import ExamCountdown from '@/components/ExamCountdown';
 import LeadershipSection from '@/components/LeadershipSection';
 import ContentHighlights from '@/components/academic/ContentHighlights';
 import classroomImage from '@/assets/tassa-geography-2027.asset.json';
+import classroomVideo from '@/assets/tassa-geography-loop.asset.json';
+import AcademicBackground from '@/components/AcademicBackground';
 import founderImage from '@/assets/founder-daudi-manumba.jpg';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -31,7 +33,7 @@ const HomePage = () => {
 
   return <div className="bg-background">
     <section className="relative isolate overflow-hidden text-hero-foreground">
-      <img src={classroomImage.url} alt="Illustrative geography classroom scene with students working on a map" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center]" loading="eager" />
+      <AcademicBackground imageUrl={classroomImage.url} videoUrl={classroomVideo.url} />
       <div className="hero-photo-shade absolute inset-0 -z-10" />
       <div className="page-shell py-14 sm:py-20 lg:py-24">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] mb-5 text-hero-foreground/80">Est. in Geita · United Republic of Tanzania</p>
