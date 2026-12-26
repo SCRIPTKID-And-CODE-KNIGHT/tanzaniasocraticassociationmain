@@ -1,3 +1,4 @@
+import AdminGate from "@/components/AdminGate";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -78,22 +79,24 @@ const App = () => {
               <Route path="/news" element={<NewsPage />} />
               <Route path="/events" element={<EventsPage />} />
               <Route path="/help" element={<HelpPage />} />
-              <Route path="/admin/news" element={<NewsManagementPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="/admin/payments" element={<AdminPaymentStatusPage />} />
-              <Route path="/admin/store" element={<StoreMaterialsPage />} />
-              <Route path="/admin/hall-of-excellence" element={<HallOfExcellenceManagementPage />} />
-              <Route path="/admin/results" element={<ResultsManagementPage />} />
-              <Route path="/admin/school-results" element={<SchoolResultsManagementPage />} />
-              <Route path="/admin/submissions" element={<ResultsSubmissionsPage />} />
-              <Route path="/admin/tools" element={<AdminToolsPage />} />
-              <Route path="/admin/schools" element={<SchoolManagementPage />} />
-              <Route path="/admin/exam-settings" element={<ExamSettingsPage />} />
-              <Route path="/admin/almanac" element={<AlmanacManagementPage />} />
-              <Route path="/admin/security-logs" element={<SecurityLogsPage />} />
-              <Route path="/admin/soc" element={<SecurityOperationsPage />} />
-              <Route path="/admin/certificates" element={<CertificateGeneratorPage />} />
-              <Route path="/admin/secretariat" element={<SecretariatManagementPage />} />
+              <Route path="/admin" element={<AdminGate />}>
+                <Route path="news" element={<NewsManagementPage />} />
+                <Route index element={<AdminPage />} />
+                <Route path="payments" element={<AdminPaymentStatusPage />} />
+                <Route path="store" element={<StoreMaterialsPage />} />
+                <Route path="hall-of-excellence" element={<HallOfExcellenceManagementPage />} />
+                <Route path="results" element={<ResultsManagementPage />} />
+                <Route path="school-results" element={<SchoolResultsManagementPage />} />
+                <Route path="submissions" element={<ResultsSubmissionsPage />} />
+                <Route path="tools" element={<AdminToolsPage />} />
+                <Route path="schools" element={<SchoolManagementPage />} />
+                <Route path="exam-settings" element={<ExamSettingsPage />} />
+                <Route path="almanac" element={<AlmanacManagementPage />} />
+                <Route path="security-logs" element={<SecurityLogsPage />} />
+                <Route path="soc" element={<SecurityOperationsPage />} />
+                <Route path="certificates" element={<CertificateGeneratorPage />} />
+                <Route path="secretariat" element={<SecretariatManagementPage />} />
+              </Route>
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
