@@ -1,401 +1,184 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Shield, Users, FileText, Store, DollarSign, BarChart3, LogOut, Settings, Upload, Clock, Calendar, ShieldAlert, Award, Crown, Radar, Newspaper } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Activity, Award, BarChart3, Calendar, Clock, CreditCard, FileText,
+  GraduationCap, LayoutDashboard, LogOut, Megaphone, Radar, RefreshCw,
+  Search, Settings, ShieldAlert, Store, Trophy, Upload, Users, Crown,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
 
-const AdminPage = () => {
-  const [user, setUser] = useState(null);
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const { toast } = useToast();
-  const navigate = useNavigate();
+type Tool = { title: string; description: string; path: string; icon: LucideIcon };
+type Group = { title: string; icon: LucideIcon; tools: Tool[] };
+const groups: Group[] = [
+  { title: "Schools & payments", icon: Users, tools: [
+    { title: "School management", description: "Manage registered schools and participation.", path: "/admin/schools", icon: Users },
+    { title: "Payment status", description: "Review and update school payments.", path: "/admin/payments", icon: CreditCard },
+  ] },
+  { title: "Results & awards", icon: Trophy, tools: [
+    { title: "Results submissions", description: "Review results submitted by teachers.", path: "/admin/submissions", icon: Upload },
+    { title: "Top students & schools", description: "Manage and publish top performers.", path: "/admin/results", icon: BarChart3 },
+    { title: "School results links", description: "Publish links to school results.", path: "/admin/school-results", icon: FileText },
+    { title: "Hall of Excellence", description: "Manage featured students and schools.", path: "/admin/hall-of-excellence", icon: Trophy },
+    { title: "Certificates & IDs", description: "Generate certificates and staff IDs.", path: "/admin/certificates", icon: Award },
+  ] },
+  { title: "Content & academics", icon: GraduationCap, tools: [
+    { title: "News & announcements", description: "Manage association updates.", path: "/admin/news", icon: Megaphone },
+    { title: "Store materials", description: "Publish books and teaching materials.", path: "/admin/store", icon: Store },
+    { title: "Exam countdown", description: "Update the homepage exam timer.", path: "/admin/exam-settings", icon: Clock },
+    { title: "Almanac", description: "Manage exam schedules.", path: "/admin/almanac", icon: Calendar },
+    { title: "Academic Secretariat", description: "Manage committees and leadership.", path: "/admin/secretariat", icon: Crown },
+  ] },
+  { title: "System & security", icon: Settings, tools: [
+    { title: "Security Operations Center", description: "Review security activity and alerts.", path: "/admin/soc", icon: Radar },
+    { title: "Security logs", description: "Review recorded security events.", path: "/admin/security-logs", icon: ShieldAlert },
+    { title: "Admin tools", description: "View administration guidance.", path: "/admin/tools", icon: Settings },
+  ] },
+];
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session) {
-        navigate('/auth');
-        return;
-      }
-
-      setUser(session.user);
-
-      // Check if user has admin role
-      const { data: roles } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', session.user.id);
-
-      const isAdmin = roles?.some(r => r.role === 'admin');
-      if (!isAdmin) {
-        toast({
-          title: "Access Denied",
-          description: "You need admin privileges to access this page.",
-          variant: "destructive"
-        });
-        navigate('/');
-        return;
-      }
-
-      setUserRole('admin');
-      setIsLoading(false);
-    };
-
-    checkAuth();
-  }, [navigate, toast]);
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    navigate('/');
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen py-16 bg-muted/20 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Verifying admin access...</p>
-        </div>
-      </div>
-    );
+type CountResult = { count: number | null; error: unknown };
+async function safeCount(request: PromiseLike<CountResult>): Promise<number | null> {
+  try {
+    const { count, error } = await request;
+    return error ? null : count;
+  } catch {
+    return null;
   }
+}
+
+async function fetchStats() {
+  const [schools, confirmations, published, pending] = await Promise.all([
+    safeCount(supabase.from("schools").select("id", { count: "exact", head: true })),
+    safeCount(supabase.from("participation_confirmations").select("id", { count: "exact", head: true })),
+    safeCount(supabase.from("general_results").select("id", { count: "exact", head: true }).eq("is_published", true)),
+    safeCount(supabase.from("result_submissions").select("id", { count: "exact", head: true }).eq("status", "pending")),
+  ]);
+  return [
+    { label: "Registered schools", value: schools, icon: Users, path: "/admin/schools" },
+    { label: "Participation confirmations", value: confirmations, icon: GraduationCap, path: "/admin/schools" },
+    { label: "Published result series", value: published, icon: BarChart3, path: "/admin/school-results" },
+    { label: "Pending submissions", value: pending, icon: Upload, path: "/admin/submissions" },
+  ];
+}
+
+export default function AdminPage() {
+  const { userId, email } = useOutletContext<{ userId: string; email: string }>();
+  const navigate = useNavigate();
+  const [section, setSection] = useState("Overview");
+  const [search, setSearch] = useState("");
+  const [logoutError, setLogoutError] = useState(false);
+  const stats = useQuery({
+    queryKey: ["admin-dashboard-stats", userId],
+    queryFn: fetchStats,
+    staleTime: 30_000,
+  });
+  const visibleGroups = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return groups
+      .filter(group => term || section === "Overview" || group.title === section)
+      .map(group => ({
+        ...group,
+        tools: group.tools.filter(tool => !term || (tool.title + " " + tool.description + " " + group.title).toLowerCase().includes(term)),
+      }))
+      .filter(group => group.tools.length > 0);
+  }, [section, search]);
+
+  const chooseSection = (title: string) => {
+    setSection(title);
+    setSearch("");
+  };
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) { setLogoutError(true); return; }
+    navigate("/", { replace: true });
+  };
+  const hasUnavailable = stats.data?.some(item => item.value === null);
 
   return (
-    <div className="min-h-screen py-16 bg-muted/20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row gap-5 justify-between sm:items-center mb-8">
-          <div>
-            <h1 className="text-3xl font-heading font-bold text-foreground mb-2">
-               Admin Access Only
-            </h1>
-            <p className="text-muted-foreground">
-              Welcome, {user?.email} | Manage your TASSA platform
-            </p>
+    <div className="bg-muted/30 min-h-[75vh]">
+      <div className="mx-auto max-w-[1600px] lg:flex">
+        <aside className="border-b bg-background p-4 lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-5">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="rounded-xl bg-primary p-2.5 text-primary-foreground"><Activity className="h-5 w-5" /></div>
+            <div><p className="font-semibold">TASSA Admin</p><p className="text-xs text-muted-foreground">Management console</p></div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => navigate('/admin/soc')} className="gap-2 shadow-educational">
-              <Radar className="h-4 w-4" />
-              <span>Open SOC</span>
-            </Button>
-            <Button onClick={handleLogout} variant="outline" className="flex items-center space-x-2">
-              <LogOut className="h-4 w-4" />
-              <span>Logout</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Admin Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Newspaper className="h-5 w-5 text-primary" />News & Announcements</CardTitle></CardHeader>
-            <CardContent><p className="text-sm text-muted-foreground mb-4">Manage association updates and published announcements.</p><Button className="w-full" onClick={() => navigate('/admin/news')}>Manage News</Button></CardContent>
-          </Card>
-          {/* Hall of Excellence */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/hall-of-excellence')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Shield className="h-5 w-5 text-primary" />
-                <span>Hall of Excellence</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Add and manage top performing students and schools
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Excellence
+          <nav aria-label="Dashboard sections" className="flex flex-wrap gap-1 lg:flex-col">
+            {[{ title: "Overview", icon: LayoutDashboard }, ...groups].map(({ title, icon: Icon }) => (
+              <button key={title} type="button" aria-current={section === title ? "page" : undefined}
+                onClick={() => chooseSection(title)}
+                className={"flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+                  (section === title ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                <Icon className="h-4 w-4 shrink-0" />{title}
+              </button>
+            ))}
+          </nav>
+        </aside>
+        <div className="min-w-0 flex-1 px-4 py-7 sm:px-7 lg:px-10">
+          <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-primary">Administration</p>
+              <h1 className="font-heading text-3xl font-bold tracking-tight">{section === "Overview" ? "Admin dashboard" : section}</h1>
+              <p className="mt-1 break-all text-sm text-muted-foreground">{email || "Administrator account"}</p>
+            </div>
+            <Button variant="outline" onClick={logout}><LogOut className="mr-2 h-4 w-4" />Sign out</Button>
+          </header>
+          {logoutError && <p role="alert" className="mb-4 text-sm text-destructive">Sign out failed. Please try again.</p>}
+          <section aria-labelledby="activity-title" className="mb-8">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="activity-title" className="text-lg font-semibold">Platform overview</h2>
+              <Button variant="ghost" size="sm" onClick={() => stats.refetch()} disabled={stats.isFetching}>
+                <RefreshCw className={"mr-2 h-4 w-4 " + (stats.isFetching ? "animate-spin" : "")} />Refresh
               </Button>
-            </CardContent>
-          </Card>
-
-          {/* Payment Status */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/payments')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <DollarSign className="h-5 w-5 text-primary" />
-                <span>Payment Status</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                View and manage school payment status for Series 1-4
-              </p>
-              <Button className="w-full btn-educational">
-                View Payments
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Store Materials */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/store')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Store className="h-5 w-5 text-primary" />
-                <span>Store Materials</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Publish books, lesson notes, schemes, and lesson plans
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Store
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Results Management */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/results')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <BarChart3 className="h-5 w-5 text-primary" />
-                <span>Top Students & Schools</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Manage top 10 students and best performing schools
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Top Results
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* School Results Links */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/school-results')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <FileText className="h-5 w-5 text-primary" />
-                <span>School Results Links</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Publish Google Drive links for school results
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Links
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* School Management */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/schools')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Users className="h-5 w-5 text-primary" />
-                <span>School Management</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                View all schools, add new ones, and manage payment status
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Schools
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Results Submissions */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/submissions')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Upload className="h-5 w-5 text-primary" />
-                <span>Results Submissions</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Review results uploaded by teachers
-              </p>
-              <Button className="w-full btn-educational">
-                View Submissions
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Contact Management */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/contact')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <FileText className="h-5 w-5 text-primary" />
-                <span>Contact Settings</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                View contact messages and update information
-              </p>
-              <Button className="w-full btn-educational">
-                View Messages
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Admin Tools */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/tools')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Settings className="h-5 w-5 text-primary" />
-                <span>Admin Tools</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Manage user roles and system settings
-              </p>
-              <Button className="w-full btn-educational">
-                Admin Tools
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Exam Countdown Settings */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/exam-settings')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Clock className="h-5 w-5 text-primary" />
-                <span>Exam Countdown</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Manage the exam countdown timer on homepage
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Countdown
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Almanac Management */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/almanac')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Calendar className="h-5 w-5 text-primary" />
-                <span>Almanac Management</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Manage exam schedules for Series 5, 6 & 7
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Almanac
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Security Logs */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer border-primary/40" onClick={() => navigate('/admin/soc')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Radar className="h-5 w-5 text-primary" />
-                <span>Security Operations Center</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Live threat feed, attack analytics, alerts and log export
-              </p>
-              <Button className="w-full btn-educational">
-                Open SOC Dashboard
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/security-logs')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <ShieldAlert className="h-5 w-5 text-primary" />
-                <span>Security Logs</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Monitor brute force, SQL injection & security events
-              </p>
-              <Button className="w-full btn-educational">
-                View Security Logs
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Certificate Generator */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/certificates')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Award className="h-5 w-5 text-primary" />
-                <span>Certificates & IDs</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Generate certificates for teachers, schools & staff IDs
-              </p>
-              <Button className="w-full btn-educational">
-                Generate Certificates
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Academic Secretariat */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/admin/secretariat')}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Crown className="h-5 w-5 text-primary" />
-                <span>Academic Secretariat</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Manage committee members, chairperson & leadership groups
-              </p>
-              <Button className="w-full btn-educational">
-                Manage Committees
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Quick Stats */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-4 text-center">
-              <h3 className="text-2xl font-bold text-primary">0</h3>
-              <p className="text-sm text-muted-foreground">Total Schools</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <h3 className="text-2xl font-bold text-primary">0</h3>
-              <p className="text-sm text-muted-foreground">Confirmed Participations</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <h3 className="text-2xl font-bold text-primary">0</h3>
-              <p className="text-sm text-muted-foreground">Published Results</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <h3 className="text-2xl font-bold text-primary">0</h3>
-              <p className="text-sm text-muted-foreground">Top Achievers</p>
-            </CardContent>
-          </Card>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {(stats.data ?? []).map(({ label, value, icon: Icon, path }) => (
+                <Link key={label} to={path} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Card className="h-full transition-shadow hover:shadow-md">
+                    <CardContent className="flex items-start justify-between gap-2 p-4">
+                      <div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{value === null ? "—" : value.toLocaleString()}</p></div>
+                      <span className="rounded-lg bg-primary/10 p-2 text-primary"><Icon className="h-4 w-4" /></span>
+                    </CardContent>
+                  </Card>
+                </Link>
+              ))}
+              {stats.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading platform statistics…</p>}
+            </div>
+            {hasUnavailable && <p role="status" className="mt-2 text-sm text-muted-foreground">Some statistics are unavailable. Refresh to try again.</p>}
+          </section>
+          <section aria-labelledby="tools-title">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h2 id="tools-title" className="text-xl font-semibold">Management tools</h2>
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input aria-label="Search management tools" placeholder="Search tools…" className="pl-9" value={search}
+                  onChange={event => { setSearch(event.target.value); setSection("Overview"); }} />
+              </div>
+            </div>
+            {visibleGroups.map(group => (
+              <div key={group.title} className="mb-7">
+                <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
+                <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                  {group.tools.map(({ title, description, path, icon: Icon }) => (
+                    <Link key={path} to={path} className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <Card className="h-full transition-all group-hover:border-primary/50 group-hover:shadow-md">
+                        <CardContent className="flex items-start gap-3 p-4">
+                          <span className="rounded-lg bg-primary/10 p-2.5 text-primary"><Icon className="h-5 w-5" /></span>
+                          <div><h4 className="font-semibold">{title}</h4><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {!visibleGroups.length && <p role="status" className="text-muted-foreground">No tools match your search.</p>}
+          </section>
         </div>
       </div>
     </div>
   );
-};
-
-export default AdminPage;
+}
