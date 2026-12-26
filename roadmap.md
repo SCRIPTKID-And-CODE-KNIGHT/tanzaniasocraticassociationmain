@@ -10,4 +10,8 @@
 - [x] Check the refreshed public pages on desktop and phone.
 
 - [x] Replace the homepage still with a subtle academic video and verify playback, pause and reduced-motion fallback.
-- [ ] Refresh the institutional header and verify seasonal snow, its off switch, and phone navigation.
+- [x] Refresh the institutional header and verify seasonal snow and phone navigation.
+
+- [x] Keep the Christmas greeting in header and footer; remove snow controls.
+- [x] Rebuild the results desk with general preview and region-to-school navigation.
+- [x] Add isolated demo results, a clear-demo action, and check desktop/phone flows.

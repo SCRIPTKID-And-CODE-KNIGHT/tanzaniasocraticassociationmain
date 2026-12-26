@@ -4,7 +4,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Routes, Route } from "react-router-dom";
 import { TopNav } from "@/components/TopNav";
-import { useState } from "react";
 import { SeasonalSnow } from "@/components/SeasonalSnow";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SecurityTelemetry } from "@/components/SecurityTelemetry";
@@ -48,7 +47,6 @@ import NewsManagementPage from "./pages/admin/NewsManagementPage";
 const queryClient = new QueryClient();
 
 const App = () => {
-  const [snowEnabled, setSnowEnabled] = useState(true);
   const today = new Date();
   const christmasSeason = today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() <= 6);
   return (
@@ -58,8 +56,8 @@ const App = () => {
         <Sonner />
           <div className="flex flex-col min-h-[100dvh] bg-background">
             <SecurityTelemetry />
-            <TopNav christmasSeason={christmasSeason} snowEnabled={snowEnabled} onToggleSnow={() => setSnowEnabled(value => !value)} />
-            <SeasonalSnow enabled={christmasSeason && snowEnabled} />
+            <TopNav christmasSeason={christmasSeason} />
+            <SeasonalSnow enabled={christmasSeason} />
             <main className="flex flex-1 flex-col">
               <Routes>
               <Route path="/" element={<HomePage />} />
@@ -103,7 +101,7 @@ const App = () => {
               </Routes>
             </main>
             <div className="mt-auto">
-              <SiteFooter />
+              <SiteFooter christmasSeason={christmasSeason} />
             </div>
           </div>
       </TooltipProvider>

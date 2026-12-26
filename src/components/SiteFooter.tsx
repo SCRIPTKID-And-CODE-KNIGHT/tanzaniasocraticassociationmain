@@ -6,11 +6,12 @@ const columns = [
   { title: 'Schools', links: [{ label: 'Register school', to: '/registration' }, { label: 'Confirm participation', to: '/participation' }, { label: 'Registered schools', to: '/registered-schools' }, { label: 'Payment status', to: '/payment-status' }] },
   { title: 'Resources', links: [{ label: 'View results', to: '/results' }, { label: 'Submit results', to: '/submit-results' }, { label: 'Documents & resources', to: '/resources' }, { label: 'Study materials', to: '/store' }, { label: 'Help & FAQs', to: '/help' }] },
 ];
-export function SiteFooter() {
+export function SiteFooter({ christmasSeason = false }: { christmasSeason?: boolean }) {
   return <footer className="bg-footer text-footer-foreground border-t border-footer-foreground/10">
     <div className="page-shell py-12 lg:py-16">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-8 mb-10 border-b border-footer-foreground/20">
         <Link to="/" className="flex items-start gap-3 max-w-xl"><GraduationCap className="h-9 w-9 shrink-0 text-brass" /><div><p className="text-xl font-bold">TASSA</p><p className="text-sm text-footer-foreground/80 mt-1">Tanzania Advanced Socratic Schools Association</p></div></Link>
+        {christmasSeason && <p className="max-w-sm border-l-2 border-brass pl-4 text-sm leading-relaxed text-footer-foreground/90">Wishing every member of our school community a peaceful Christmas.</p>}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
         {columns.map(column => <nav key={column.title} aria-label={`Footer ${column.title}`}><h3 className="text-sm font-semibold mb-5">{column.title}</h3><ul className="space-y-3">{column.links.map(l => <li key={l.to}><Link to={l.to} className="text-sm text-footer-foreground/70 hover:text-footer-foreground transition-colors">{l.label}</Link></li>)}</ul></nav>)}

@@ -6,7 +6,9 @@ import { Candidate, GRADES, canRenderBroadsheet, loadBroadsheet, summarize } fro
 import { openResultFile } from '@/lib/resultFiles';
 
 interface Props {
-  fileValue: string;
+  fileValue?: string;
+  candidates?: Candidate[];
+  demo?: boolean;
   schoolName: string;
   region?: string;
   district?: string;
@@ -16,19 +18,22 @@ interface Props {
 
 const cell = 'border border-foreground/40 px-2 py-1';
 
-export default function ExamBroadsheet({ fileValue, schoolName, region, district, centreNo, series }: Props) {
-  const [rows, setRows] = useState<Candidate[] | null>(null);
+export default function ExamBroadsheet({ fileValue, candidates, demo = false, schoolName, region, district, centreNo, series }: Props) {
+  const [loadedRows, setRows] = useState<Candidate[] | null>(null);
+  const rows = candidates ?? loadedRows;
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const renderable = canRenderBroadsheet(fileValue);
 
   useEffect(() => {
     setRows(null); setError('');
-    if (!renderable) return;
+    if (candidates || !renderable) return;
+    let active = true;
     loadBroadsheet(fileValue)
-      .then((r) => (r.length ? setRows(r) : setError('No candidate rows were found in this file.')))
-      .catch(() => setError('The results file could not be read.'));
-  }, [fileValue, renderable]);
+      .then((r) => { if (active) r.length ? setRows(r) : setError('No candidate rows were found in this file.'); })
+      .catch(() => { if (active) setError('The results file could not be read.'); });
+    return () => { active = false; };
+  }, [fileValue, renderable, candidates]);
 
   const s = useMemo(() => (rows ? summarize(rows) : null), [rows]);
   const shown = useMemo(
@@ -37,7 +42,7 @@ export default function ExamBroadsheet({ fileValue, schoolName, region, district
   );
   const open = () => openResultFile(fileValue).catch(() => undefined);
 
-  if (!renderable || error) {
+  if ((!candidates && !renderable) || error) {
     return (
       <div className="space-y-3">
         {error && <p className="text-sm text-muted-foreground">{error}</p>}
@@ -54,13 +59,14 @@ export default function ExamBroadsheet({ fileValue, schoolName, region, district
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search candidate name or number" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label="Search candidate name or number" className="pl-9" placeholder="Search candidate name or number" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Button variant="outline" onClick={open}>Original file <ExternalLink className="h-4 w-4 ml-2" /></Button>
+        {fileValue && <Button variant="outline" onClick={open}>Original file <ExternalLink className="h-4 w-4 ml-2" /></Button>}
         <Button onClick={() => window.print()}><Printer className="h-4 w-4 mr-2" /> Print broadsheet</Button>
       </div>
 
       <div id="broadsheet" className="bg-card text-foreground font-mono text-xs sm:text-sm">
+        {demo && <p className="border border-border bg-muted p-3 mb-4 text-center font-bold">DEMONSTRATION ONLY — NOT OFFICIAL RESULTS</p>}
         <div className="text-center leading-relaxed border-b-2 border-foreground pb-3 mb-4">
           <p className="font-bold tracking-wide">TANZANIA ADVANCED SOCRATIC SCHOOLS ASSOCIATION</p>
           <p>ACADEMIC SECRETARIAT &amp; EVALUATION COMMITTEE</p>

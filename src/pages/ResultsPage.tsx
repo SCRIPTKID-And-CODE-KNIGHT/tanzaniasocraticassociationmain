@@ -1,414 +1,90 @@
-import { useState, useEffect, useMemo } from 'react';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  School,
-  Archive,
-  ExternalLink,
-  Trophy,
-  Search,
-  Award,
-  TrendingUp,
-  Medal,
-} from 'lucide-react';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from 'recharts';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
-import { openResultFile } from '@/lib/resultFiles';
+import { demoSchools, DEMO_RESULTS_ENABLED } from '@/lib/demoResults';
+import { summarize } from '@/lib/broadsheet';
 import ExamBroadsheet from '@/components/results/ExamBroadsheet';
+import ResultDocumentPreview from '@/components/results/ResultDocumentPreview';
 
-interface GeneralResults {
-  general_results_url: string | null;
-  top_ten_students_url: string | null;
-  top_ten_schools_url: string | null;
-}
+interface PublicSchool { id: string; school_name: string; region: string; district?: string; registration_number?: string }
+const cell = 'border border-border px-3 py-3 text-left';
 
-interface SchoolResult {
-  individual_results_url: string | null;
-  schools: {
-    school_name: string;
-  };
-}
+export default function ResultsPage() {
+  const [params, setParams] = useSearchParams();
+  const mode = params.get('view') || (DEMO_RESULTS_ENABLED ? 'demo' : 'published');
+  const demo = mode === 'demo';
+  const live = mode === 'published';
+  const requestedSeries = Number(params.get('series') || '6');
+  const series = Number.isInteger(requestedSeries) && requestedSeries >= 1 && requestedSeries <= 8 ? requestedSeries : 6;
+  const region = params.get('region') || '';
+  const schoolId = params.get('school') || '';
+  const search = params.get('search') || '';
+  const update = (values: Record<string, string>, reset: string[] = []) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    reset.forEach(key => next.delete(key));
+    Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
+    return next;
+  });
+  const schoolsQuery = useQuery({
+    queryKey: ['results-public-schools'], enabled: live,
+    queryFn: async () => { const { data, error } = await (supabase.rpc as any)('get_public_schools'); if (error) throw error; return (data || []) as PublicSchool[]; },
+  });
+  const generalQuery = useQuery({
+    queryKey: ['results-general', series], enabled: live,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('general_results').select('general_results_url, top_ten_students_url, top_ten_schools_url').eq('series_number', series).eq('is_published', true).order('updated_at', { ascending: false }).limit(1);
+      if (error) throw error; return data?.[0] || null;
+    },
+  });
+  const schoolQuery = useQuery({
+    queryKey: ['results-school', series, schoolId], enabled: live && !!schoolId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('school_results').select('individual_results_url').eq('school_id', schoolId).eq('series_number', series).eq('is_published', true).order('updated_at', { ascending: false }).limit(1);
+      if (error) throw error; return data?.[0] || null;
+    },
+  });
+  const schools: PublicSchool[] = demo && series === 6 ? demoSchools : live ? schoolsQuery.data || [] : [];
+  const regions = useMemo(() => Array.from(new Set(schools.map(s => s.region?.trim().toUpperCase()).filter(Boolean))).sort(), [schools]);
+  const filteredSchools = schools.filter(s => s.region?.trim().toUpperCase() === region && s.school_name.toLowerCase().includes(search.toLowerCase())).sort((a, b) => a.school_name.localeCompare(b.school_name));
+  const selected = schools.find(s => s.id === schoolId && s.region?.trim().toUpperCase() === region);
+  const demoSchool = demoSchools.find(s => s.id === selected?.id);
+  const documents = [
+    { title: 'General results', value: generalQuery.data?.general_results_url },
+    { title: 'Top ten students', value: generalQuery.data?.top_ten_students_url },
+    { title: 'Top ten schools', value: generalQuery.data?.top_ten_schools_url },
+  ];
 
-interface TopStudent {
-  id: string;
-  student_name: string;
-  school_name: string;
-  region: string;
-  district: string;
-  position: number;
-  marks: number;
-  subject: string;
-}
-
-interface BestSchool {
-  id: string;
-  school_name: string;
-  region: string;
-  district: string;
-  position: number;
-  average_marks: number;
-  total_students: number | null;
-}
-
-const SchoolsResultsPage = () => {
-  const [selectedSchool, setSelectedSchool] = useState('');
-  const [schools, setSchools] = useState<any[]>([]);
-  const [generalResults, setGeneralResults] = useState<GeneralResults | null>(null);
-  const [schoolResult, setSchoolResult] = useState<SchoolResult | null>(null);
-  const [currentSeries, setCurrentSeries] = useState(3);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [regionFilter, setRegionFilter] = useState<string>('all');
-  const [topStudents, setTopStudents] = useState<TopStudent[]>([]);
-  const [bestSchools, setBestSchools] = useState<BestSchool[]>([]);
-  const { toast } = useToast();
-
-  useEffect(() => {
-    fetchSchools();
-    fetchGeneralResults();
-    fetchTopStudents();
-    fetchBestSchools();
-  }, [currentSeries]);
-
-  useEffect(() => {
-    setSchoolResult(null);
-    if (selectedSchool) {
-      fetchSchoolResult(selectedSchool);
-    }
-  }, [selectedSchool, currentSeries]);
-
-  const fetchSchools = async () => {
-    try {
-      const { data, error } = await (supabase.rpc as any)('get_public_schools');
-
-      if (error) throw error;
-      setSchools(data || []);
-    } catch (error) {
-      console.error('Error fetching schools:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load schools",
-        variant: "destructive"
-      });
-    }
-  };
-
-  const fetchGeneralResults = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('general_results')
-        .select('general_results_url, top_ten_students_url, top_ten_schools_url')
-        .eq('series_number', currentSeries)
-        .eq('is_published', true)
-        .order('updated_at', { ascending: false })
-        .limit(1);
-
-      if (error) throw error;
-      setGeneralResults(data?.[0] ?? null);
-    } catch (error) {
-      setGeneralResults(null);
-      console.error('Error fetching general results:', error);
-    }
-  };
-
-  const fetchSchoolResult = async (schoolId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('school_results')
-        .select(`
-          individual_results_url
-        `)
-        .eq('school_id', schoolId)
-        .eq('series_number', currentSeries)
-        .eq('is_published', true)
-        .order('updated_at', { ascending: false })
-        .limit(1);
-
-      if (error) throw error;
-      setSchoolResult((data?.[0] as SchoolResult) ?? null);
-    } catch (error) {
-      console.error('Error fetching school result:', error);
-    }
-  };
-
-  const fetchTopStudents = async () => {
-    const { data } = await supabase
-      .from('top_students')
-      .select('*')
-      .eq('series_number', currentSeries)
-      .eq('is_published', true)
-      .order('position', { ascending: true });
-    setTopStudents((data as TopStudent[]) || []);
-  };
-
-  const fetchBestSchools = async () => {
-    const { data } = await supabase
-      .from('best_schools')
-      .select('*')
-      .eq('series_number', currentSeries)
-      .eq('is_published', true)
-      .order('position', { ascending: true });
-    setBestSchools((data as BestSchool[]) || []);
-  };
-
-  const regions = useMemo(
-    () => Array.from(new Set(schools.map((s) => s.region).filter(Boolean))).sort(),
-    [schools]
-  );
-
-  const filteredSchools = useMemo(() => {
-    return schools.filter((s) => {
-      const matchesSearch = s.school_name.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesRegion = regionFilter === 'all' || s.region === regionFilter;
-      return matchesSearch && matchesRegion;
-    });
-  }, [schools, searchTerm, regionFilter]);
-
-  return (
-    <div className="min-h-screen bg-background py-8 px-4">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8 animate-fade-in">
-          <Badge variant="secondary" className="mb-3">Series {currentSeries}</Badge>
-          <h1 className="text-3xl sm:text-5xl font-bold text-foreground mb-3">
-            TASSA Results
-          </h1>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
-            Browse general results, top performers, and individual school reports.
-          </p>
-        </div>
-
-        {/* Series 3 notice */}
-        <Card className="mb-8 border-primary/30 bg-primary/5 animate-fade-in">
-          <CardContent className="py-6 flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
-              <Trophy className="h-6 w-6" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">
-                Series 3 results are out!
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                The official Series 3 results have been released. Open General Results, Top Ten Students and
-                Top Ten Schools below, or pick your school in the "By School" tab to see its results.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Filter Bar */}
-        <Card className="mb-8 animate-fade-in">
-          <CardContent className="pt-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Series</label>
-                <Select value={currentSeries.toString()} onValueChange={(v) => setCurrentSeries(parseInt(v))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {[1,2,3,4,5,6,7,8].map((n) => (
-                      <SelectItem key={n} value={n.toString()}>Series {n}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Region</label>
-                <Select value={regionFilter} onValueChange={setRegionFilter}>
-                  <SelectTrigger><SelectValue placeholder="All regions" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All regions</SelectItem>
-                    {regions.map((r) => (
-                      <SelectItem key={r} value={r}>{r}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Search school</label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Type to search..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 max-w-xl mx-auto">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="top">Top Performers</TabsTrigger>
-            <TabsTrigger value="schools">By School</TabsTrigger>
-          </TabsList>
-
-          {/* Overview */}
-          <TabsContent value="overview" className="space-y-6 animate-fade-in">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                { icon: Archive, title: 'General Results', url: generalResults?.general_results_url, desc: 'Complete result set for the series' },
-                { icon: Trophy, title: 'Top Ten Students', url: generalResults?.top_ten_students_url, desc: 'Highest-scoring students nationally' },
-                { icon: Medal, title: 'Top Ten Schools', url: generalResults?.top_ten_schools_url, desc: 'Best-performing schools nationally' },
-              ].map((item) => (
-                <Card key={item.title} className="hover:shadow-lg hover:-translate-y-1 transition-all">
-                  <CardHeader>
-                    <div className="h-12 w-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-2">
-                      <item.icon className="h-6 w-6" />
-                    </div>
-                    <CardTitle className="text-lg">{item.title}</CardTitle>
-                    <CardDescription>{item.desc}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {item.url ? (
-                      <a
-                        href="#"
-                        onClick={(e) => { e.preventDefault(); openResultFile(item.url).catch(() => toast({ title: 'Unable to open', description: 'Please try again shortly.', variant: 'destructive' })); }}
-                        className="inline-flex items-center text-primary font-medium hover:underline"
-                      >
-                        Open / Download <ExternalLink className="h-4 w-4 ml-1" />
-                      </a>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">Not yet published</p>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
-
-          {/* Top Performers */}
-          <TabsContent value="top" className="space-y-6 animate-fade-in">
-            {bestSchools.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5 text-primary" /> Top Schools — Average Marks
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-72 w-full">
-                    <ResponsiveContainer>
-                      <BarChart data={bestSchools.slice(0, 10).map((s) => ({ name: s.school_name, avg: Number(s.average_marks) }))}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} interval={0} angle={-25} textAnchor="end" height={70} />
-                        <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-                        <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                        <Bar dataKey="avg" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {topStudents.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Award className="h-5 w-5 text-primary" /> Top Students
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {topStudents.slice(0, 9).map((s) => (
-                    <div key={s.id} className="flex items-center gap-3 rounded-lg border border-border bg-card p-4 hover:border-primary/40 transition-colors">
-                      <div className="h-10 w-10 rounded-full bg-warning/15 text-warning flex items-center justify-center font-bold">
-                        #{s.position}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-foreground truncate">{s.student_name}</p>
-                        <p className="text-xs text-muted-foreground truncate">{s.school_name} · {s.region}</p>
-                      </div>
-                      <Badge variant="secondary" className="font-bold">{s.marks}</Badge>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-
-            {bestSchools.length === 0 && topStudents.length === 0 && (
-              <Card><CardContent className="py-12 text-center text-muted-foreground">No top performers published for Series {currentSeries} yet.</CardContent></Card>
-            )}
-          </TabsContent>
-
-          {/* By School */}
-          <TabsContent value="schools" className="space-y-6 animate-fade-in">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <School className="h-5 w-5 text-primary" /> Select a School
-                </CardTitle>
-                <CardDescription>{filteredSchools.length} schools match your filters</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Select value={selectedSchool} onValueChange={setSelectedSchool}>
-                  <SelectTrigger><SelectValue placeholder="Choose school..." /></SelectTrigger>
-                  <SelectContent>
-                    {filteredSchools.map((school) => (
-                      <SelectItem key={school.id} value={school.id}>{school.school_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </CardContent>
-            </Card>
-
-            {selectedSchool && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{schoolResult?.schools?.school_name || 'School Results'}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {schoolResult?.individual_results_url ? (
-                    (() => {
-                      const sc = schools.find((x) => x.id === selectedSchool);
-                      return (
-                        <ExamBroadsheet
-                          fileValue={schoolResult.individual_results_url}
-                          schoolName={schoolResult.schools?.school_name || sc?.school_name || ''}
-                          region={sc?.region}
-                          district={sc?.district}
-                          centreNo={sc?.registration_number || undefined}
-                          series={currentSeries}
-                        />
-                      );
-                    })()
-                  ) : (
-                    <p className="text-muted-foreground">Individual results for the selected school will be uploaded soon.</p>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-        </Tabs>
+  return <div className="w-full min-w-0 bg-background">
+    <div className="border-b border-border bg-secondary/50 py-9 sm:py-12">
+      <div className="page-shell flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+        <div><p className="section-label mb-3">Examination results desk</p><h1 className="text-3xl sm:text-4xl font-bold text-primary">TASSA Results</h1><p className="mt-3 max-w-2xl text-muted-foreground">View the general results, then choose your region and school to open a candidate broadsheet.</p></div>
+        <div className="w-full sm:w-44 shrink-0"><label htmlFor="results-series" className="mb-2 block text-sm font-semibold">Examination series</label><Select value={String(series)} onValueChange={value => update({ series: value }, ['region', 'school', 'search'])}><SelectTrigger id="results-series" className="min-h-11 bg-card"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7,8].map(n => <SelectItem key={n} value={String(n)}>Series {n}</SelectItem>)}</SelectContent></Select></div>
       </div>
     </div>
-  );
-};
+    <div className="page-shell py-8 sm:py-10 space-y-8">
+      {demo ? <aside className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border border-brass bg-accent p-5" aria-label="Demo notice"><div><p className="font-semibold text-primary">Demonstration results — not official</p><p className="mt-1 text-sm text-muted-foreground">All schools and candidates below are fictional. Clear this preview to see the empty results desk.</p></div><Button variant="outline" className="min-h-11 shrink-0" onClick={() => update({ view: 'empty' }, ['region', 'school', 'search'])}>Clear demo preview</Button></aside> : mode === 'empty' ? <aside className="border border-border bg-card p-5"><p className="font-semibold">Clean results desk</p><p className="mt-1 text-sm text-muted-foreground">No demo results are shown. This only clears the preview; no published records or files are deleted.</p><Button variant="link" className="mt-2 px-0" onClick={() => update({ view: 'demo', series: '6' }, ['region', 'school', 'search'])}>Show demo preview</Button></aside> : <p className="text-sm text-muted-foreground">Published results only. Demonstration content is hidden.</p>}
 
-export default SchoolsResultsPage;
+      <section aria-labelledby="general-heading" className="border border-border bg-card">
+        <div className="border-b border-border px-5 py-5 sm:px-6 flex flex-wrap justify-between gap-3"><div><p className="section-label mb-2">01 / Series overview</p><h2 id="general-heading" className="text-2xl font-bold">General results</h2></div><span className="text-sm text-muted-foreground">Series {series}{demo ? ' · Demo' : ''}</span></div>
+        {demo && series === 6 ? <div className="p-5 sm:p-6"><div className="mb-5 text-center text-sm leading-relaxed"><p className="font-bold">TANZANIA ADVANCED SOCRATIC SCHOOLS ASSOCIATION</p><p>ADVANCED LEVEL GEOGRAPHY · SERIES 6</p><p className="font-bold mt-2 text-primary">GENERAL SCHOOL PERFORMANCE — DEMONSTRATION</p></div><div className="overflow-x-auto"><table className="w-full border-collapse text-sm"><caption className="sr-only">Demo general school results</caption><thead className="bg-muted"><tr>{['School','Region','Candidates','Sat','Absent','Average'].map(h => <th key={h} scope="col" className={cell}>{h}</th>)}</tr></thead><tbody>{demoSchools.map(s => { const summary = summarize(s.candidates); return <tr key={s.id}><td className={cell}><button className="min-h-11 text-primary font-semibold underline underline-offset-4 text-left" onClick={() => update({ region: s.region.toUpperCase(), school: s.id }, ['search'])}>{s.school_name}</button></td><td className={cell}>{s.region}</td><td className={cell}>{s.candidates.length}</td><td className={cell}>{summary.sat}</td><td className={cell}>{summary.absent}</td><td className={cell}>{summary.average ?? '—'}</td></tr>; })}</tbody></table></div></div> : live && generalQuery.isPending ? <p role="status" className="p-6 text-muted-foreground">Loading general results…</p> : live && generalQuery.isError ? <div role="alert" className="p-6"><p>General results could not be loaded.</p><Button variant="outline" className="mt-3" onClick={() => generalQuery.refetch()}>Retry general results</Button></div> : live && documents.some(d => d.value) ? <div className="p-5 sm:p-6 space-y-8">{documents.filter(d => d.value).map(d => <ResultDocumentPreview key={`${series}-${d.title}-${d.value}`} title={d.title} value={d.value!} />)}</div> : <div className="p-6 sm:p-8"><p className="font-semibold">No results available for this view</p><p className="mt-2 text-sm text-muted-foreground">{demo ? 'The demonstration is available in Series 6.' : mode === 'empty' ? 'The desk is ready for your official examination results.' : `General results for Series ${series} have not been published.`}</p></div>}
+      </section>
+
+      <section aria-labelledby="school-heading" className="border border-border bg-card">
+        <div className="border-b border-border p-5 sm:px-6"><p className="section-label mb-2">02 / School results</p><h2 id="school-heading" className="text-2xl font-bold">Find your school</h2><p className="mt-2 text-sm text-muted-foreground">Region → School → Candidate results</p></div>
+        <div className="p-5 sm:p-6 space-y-5">
+          {region && <nav aria-label="Results navigation" className="flex flex-wrap items-center gap-2 text-sm"><button className="min-h-11 text-primary underline underline-offset-4" onClick={() => update({}, ['region', 'school', 'search'])}>All regions</button><ChevronRight className="h-4 w-4" aria-hidden="true" />{selected ? <><button className="min-h-11 text-primary underline underline-offset-4" onClick={() => update({}, ['school'])}>{region}</button><ChevronRight className="h-4 w-4" aria-hidden="true" /><span>{selected.school_name}</span></> : <span aria-current="page">{region}</span>}</nav>}
+          {live && schoolsQuery.isPending ? <p role="status">Loading regions…</p> : live && schoolsQuery.isError ? <div role="alert"><p>Schools could not be loaded.</p><Button variant="outline" className="mt-3" onClick={() => schoolsQuery.refetch()}>Retry schools</Button></div> : !regions.length ? <p className="text-muted-foreground">No schools to display in this view.</p> : !region ? <><h3 className="font-semibold">Choose your region</h3><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{regions.map(r => <button key={r} className="flex min-h-20 items-center justify-between gap-3 border border-border px-5 py-4 text-left transition-colors hover:bg-primary-light" onClick={() => update({ region: r }, ['school', 'search'])}><span><span className="block font-semibold text-primary">{r}</span><span className="mt-1 block text-sm text-muted-foreground">{schools.filter(s => s.region?.trim().toUpperCase() === r).length} schools</span></span><ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /></button>)}</div></> : selected ? <>
+            <Button variant="outline" className="min-h-11" onClick={() => update({}, ['school'])}><ArrowLeft className="h-4 w-4 mr-2" />Back to schools</Button>
+            {demo && demoSchool ? <ExamBroadsheet key={`${series}-${selected.id}`} candidates={demoSchool.candidates} demo schoolName={selected.school_name} region={selected.region} district={selected.district} centreNo={selected.registration_number} series={series} /> : live && schoolQuery.isPending ? <p role="status">Loading school results…</p> : live && schoolQuery.isError ? <div role="alert"><p>School results could not be loaded.</p><Button variant="outline" className="mt-3" onClick={() => schoolQuery.refetch()}>Retry school results</Button></div> : schoolQuery.data?.individual_results_url ? <ExamBroadsheet key={`${series}-${selected.id}`} fileValue={schoolQuery.data.individual_results_url} schoolName={selected.school_name} region={selected.region} district={selected.district} centreNo={selected.registration_number} series={series} /> : <p className="text-muted-foreground">No published results for {selected.school_name} in Series {series}.</p>}
+          </> : <><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><h3 className="font-semibold">Schools in {region}</h3><Input className="sm:max-w-xs min-h-11" aria-label="Search schools in this region" placeholder="Search school name" value={search} onChange={e => update({ search: e.target.value }, ['school'])} /></div><div className="divide-y divide-border border border-border">{filteredSchools.map(s => <button key={s.id} className="flex w-full min-h-16 items-center justify-between gap-4 p-4 text-left hover:bg-primary-light" onClick={() => update({ school: s.id })}><span><span className="block font-semibold text-primary">{s.school_name}</span><span className="block mt-1 text-sm text-muted-foreground">{s.district || s.region}{s.registration_number ? ` · ${s.registration_number}` : ''}</span></span><ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /></button>)}{!filteredSchools.length && <p className="p-5 text-muted-foreground">No schools match your search.</p>}</div></>}
+        </div>
+      </section>
+      <div className="flex flex-wrap justify-between gap-4 text-sm border-t border-border pt-5"><p className="text-muted-foreground">TASSA Academic Secretariat · Examination results desk</p>{!live && <button className="min-h-11 text-primary underline underline-offset-4" onClick={() => update({ view: 'published' }, ['region', 'school', 'search'])}>View existing published results</button>}{live && DEMO_RESULTS_ENABLED && <Link className="min-h-11 text-primary underline underline-offset-4" to="/results?view=demo&series=6">Demo preview</Link>}</div>
+    </div>
+  </div>;
+}
